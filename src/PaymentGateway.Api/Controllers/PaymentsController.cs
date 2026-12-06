@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 
 using PaymentGateway.Api.Models.Requests;
 using PaymentGateway.Api.Models.Responses;
@@ -8,29 +9,27 @@ namespace PaymentGateway.Api.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class PaymentsController : Controller
+public class PaymentsController : ControllerBase
 {
-    private readonly IPaymentRepository _paymentsRepository;
-    private readonly Bank.IBankClient _bankClient;
+    private readonly IPaymentService _paymentService;
 
-    public PaymentsController(IPaymentRepository paymentsRepository, Bank.IBankClient bankClient)
+    public PaymentsController(IPaymentService paymentService)
     {
-        _paymentsRepository = paymentsRepository;
-        _bankClient = bankClient;
+        _paymentService = paymentService;
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<ActionResult<PaymentResponse?>> GetPaymentAsync(Guid id)
+    public async Task<ActionResult<PaymentResponse>> GetPaymentAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var payment = await _paymentsRepository.GetByIdAsync(id);
+        var payment = await _paymentService.GetPaymentAsync(id, cancellationToken);
 
-        return new OkObjectResult(payment);
+        return payment is null ? NotFound() : Ok(payment);
     }
 
     [HttpPost]
-    public async Task<ActionResult<PaymentResponse>> PaymentAsync(PostPaymentRequest request)
+    public async Task<ActionResult<PaymentResponse>> PaymentAsync(PostPaymentRequest request, CancellationToken cancellationToken = default)
     {
-        var result = await _bankClient.ProcessPaymentAsync(new Bank.Models.BankPaymentRequest());
-        return new OkObjectResult(new PaymentResponse());
+        var result = await _paymentService.ProcessPaymentAsync(request, cancellationToken);
+        return new OkObjectResult(result);
     }
 }

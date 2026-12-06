@@ -1,9 +1,8 @@
 ﻿
 using System.Net;
 using System.Text.Json;
-
-using PaymentGateway.Api.Bank.Exceptions;
 using PaymentGateway.Api.Bank.Models;
+using PaymentGateway.Api.Exceptions;
 
 namespace PaymentGateway.Api.Bank
 {

@@ -1,4 +1,4 @@
-﻿namespace PaymentGateway.Api.Bank.Exceptions
+﻿namespace PaymentGateway.Api.Exceptions
 {
     public class InvalidBankResponseException : Exception
     {

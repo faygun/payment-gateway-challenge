@@ -10,6 +10,6 @@
         public string Currency { get; init; } = string.Empty;
         public int Amount { get; init; }
         public string? AuthorizationCode { get; init; }
-        public DateTimeOffset CreatedAt { get; init; }
+        public DateTimeOffset CreatedAtUTC { get; init; }
     }
 }
