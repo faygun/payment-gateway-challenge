@@ -9,7 +9,9 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-builder.Services.AddSingleton<PaymentsRepository>();
+// this is singleton since it is in-memory,
+// needs to be changed to scoped or transient in production when using a real database.
+builder.Services.AddSingleton<IPaymentRepository, PaymentRepository>();
 
 var app = builder.Build();
 
