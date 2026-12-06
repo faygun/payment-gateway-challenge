@@ -10,11 +10,13 @@ namespace PaymentGateway.Api.Controllers;
 [ApiController]
 public class PaymentsController : Controller
 {
-    private readonly PaymentRepository _paymentsRepository;
+    private readonly IPaymentRepository _paymentsRepository;
+    private readonly Bank.IBankClient _bankClient;
 
-    public PaymentsController(PaymentRepository paymentsRepository)
+    public PaymentsController(IPaymentRepository paymentsRepository, Bank.IBankClient bankClient)
     {
         _paymentsRepository = paymentsRepository;
+        _bankClient = bankClient;
     }
 
     [HttpGet("{id:guid}")]
@@ -28,6 +30,7 @@ public class PaymentsController : Controller
     [HttpPost]
     public async Task<ActionResult<PaymentResponse>> PaymentAsync(PostPaymentRequest request)
     {
+        var result = await _bankClient.ProcessPaymentAsync(new Bank.Models.BankPaymentRequest());
         return new OkObjectResult(new PaymentResponse());
     }
 }
