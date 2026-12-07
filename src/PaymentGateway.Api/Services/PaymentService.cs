@@ -1,4 +1,7 @@
 ﻿
+
+using System.Diagnostics;
+
 using PaymentGateway.Api.Bank;
 using PaymentGateway.Api.Bank.Models;
 using PaymentGateway.Api.Exceptions;
@@ -6,6 +9,7 @@ using PaymentGateway.Api.Models;
 using PaymentGateway.Api.Models.Domain;
 using PaymentGateway.Api.Models.Requests;
 using PaymentGateway.Api.Models.Responses;
+using PaymentGateway.Api.Observability;
 using PaymentGateway.Api.Validation;
 
 namespace PaymentGateway.Api.Services
@@ -16,18 +20,32 @@ namespace PaymentGateway.Api.Services
         private readonly IBankClient _bankClient;
         private readonly PaymentRequestValidator _validator;
         private readonly TimeProvider _timeProvider;
-        public PaymentService(IPaymentRepository paymentRepository, IBankClient bankClient, PaymentRequestValidator validator, TimeProvider timeProvider)
+        private readonly ILogger<PaymentService> _logger;
+        private readonly PaymentMetrics _metrics;
+        public PaymentService(IPaymentRepository paymentRepository, IBankClient bankClient, PaymentRequestValidator validator, TimeProvider timeProvider, ILogger<PaymentService> logger, PaymentMetrics metrics)
         {
             _paymentRepository = paymentRepository;
             _bankClient = bankClient;
             _validator = validator;
             _timeProvider = timeProvider;
+            _logger = logger;
+            _metrics = metrics;
         }
         public async Task<PaymentResponse> ProcessPaymentAsync(PostPaymentRequest request, CancellationToken cancellationToken = default)
         {
+            using var activity = PaymentTracing.Source.StartActivity("ProcessPayment");
+
             var errors =_validator.Validate(request);
             if(errors.Count > 0)
             {
+                // set tags for tracing...
+                activity?.SetTag("payment.status", "Rejected");
+                activity?.SetTag("payment.validation.error_count", errors.Count);
+
+                // collect reject metric here...
+                _metrics.RecordPaymentAttempt(PaymentStatus.Rejected.ToString());
+
+                _logger.LogInformation("Payment request is rejected. Invalid field(s) : {invalidFields}", string.Join(',', errors.Keys));
                 throw new PaymentValidationException(errors);
             }
 
@@ -59,6 +77,15 @@ namespace PaymentGateway.Api.Services
             // save it in database...
             await _paymentRepository.AddAsync(payment, CancellationToken.None);
 
+            _logger.LogInformation("Payment {paymentID} processed with the status {paymentStatus}.", payment.Id, payment.Status.ToString());
+            
+            // collect payment status metrics here...
+            _metrics.RecordPaymentAttempt(payment.Status.ToString());
+
+            // set tags for tracing...
+            activity?.SetTag("payment.status", payment.Status.ToString());
+            activity?.SetTag("payment.id", payment.Id.ToString());
+            activity?.SetStatus(ActivityStatusCode.Ok);
 
             return MapToResponse(payment);
         }
@@ -70,6 +97,13 @@ namespace PaymentGateway.Api.Services
             return payment is null ? null : MapToResponse(payment);
         }
 
+        public async Task<List<PaymentResponse>> GetPaymentsAsync(CancellationToken cancellationToken = default)
+        {
+            var payments = await _paymentRepository.GetAllAsync(cancellationToken);
+
+            return payments.Select(x => MapToResponse(x)).ToList();
+        }
+        
         private static PaymentResponse MapToResponse(Payment payment)
         {
             return new PaymentResponse

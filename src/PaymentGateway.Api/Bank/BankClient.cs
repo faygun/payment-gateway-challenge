@@ -1,24 +1,36 @@
 ﻿
+using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using PaymentGateway.Api.Bank.Models;
 using PaymentGateway.Api.Exceptions;
+using PaymentGateway.Api.Observability;
 
 namespace PaymentGateway.Api.Bank
 {
     public class BankClient : IBankClient
     {
         private readonly HttpClient _httpClient;
-        public BankClient(HttpClient httpClient)
+        private readonly ILogger<BankClient> _logger;
+        private readonly PaymentMetrics _metrics;
+        public BankClient(HttpClient httpClient, ILogger<BankClient> logger, PaymentMetrics metrics)
         {
             _httpClient = httpClient;
+            _logger = logger;
+            _metrics = metrics;
         }
         public async Task<BankPaymentResponse> ProcessPaymentAsync(BankPaymentRequest request, CancellationToken cancellationToken = default)
         {
+            var stopwatch = Stopwatch.StartNew();
+            var outcome = "Failed";
+
             try
             {
+                _logger.LogDebug("Sending payment request to the Bank API");
+
                 using var response = await _httpClient.PostAsJsonAsync("payments", request, cancellationToken);
 
+                _logger.LogInformation("Bank API returned HTTP status {httpStatus}.", (int)response.StatusCode);
 
                 if (response.StatusCode == HttpStatusCode.ServiceUnavailable)
                 {
@@ -37,6 +49,8 @@ namespace PaymentGateway.Api.Bank
                     throw new InvalidBankResponseException("Bank API returned an invalid response.");
                 }
 
+                outcome = "Success";
+
                 return result;
             }
             catch (HttpRequestException ex)
@@ -50,6 +64,10 @@ namespace PaymentGateway.Api.Bank
             catch (JsonException ex)
             {
                 throw new InvalidBankResponseException("Bank API returned invalid JSON.", ex);
+            }
+            finally
+            {
+                _metrics.RecordBankRequest(outcome, stopwatch.Elapsed.TotalMicroseconds);
             }
         }
     }

@@ -26,6 +26,14 @@ public class PaymentsController : ControllerBase
         return payment is null ? NotFound() : Ok(payment);
     }
 
+    [HttpGet]
+    public async Task<ActionResult<List<PaymentResponse>>> GetPaymentsAsync(CancellationToken cancellationToken = default)
+    {
+        var payments = await _paymentService.GetPaymentsAsync(cancellationToken);
+
+        return payments is null ? NotFound() : Ok(payments);
+    }
+
     [HttpPost]
     public async Task<ActionResult<PaymentResponse>> PaymentAsync(PostPaymentRequest request, CancellationToken cancellationToken = default)
     {

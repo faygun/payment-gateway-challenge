@@ -1,9 +1,6 @@
 ﻿
 using System.Collections.Concurrent;
-
 using PaymentGateway.Api.Models.Domain;
-using PaymentGateway.Api.Models.Responses;
-
 namespace PaymentGateway.Api.Services;
 
 public class PaymentRepository : IPaymentRepository
@@ -20,6 +17,15 @@ public class PaymentRepository : IPaymentRepository
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task<List<Payment>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var payments = _payments.Values.ToList();
+        
+        return Task.FromResult(payments);
     }
 
     public Task<Payment?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
