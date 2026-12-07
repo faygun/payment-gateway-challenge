@@ -35,6 +35,7 @@ builder.Logging.AddJsonConsole();
 // this is singleton since it is in-memory,
 // needs to be changed to scoped or transient in production when using a real database.
 builder.Services.AddSingleton<IPaymentRepository, PaymentRepository>();
+
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<PaymentRequestValidator>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
