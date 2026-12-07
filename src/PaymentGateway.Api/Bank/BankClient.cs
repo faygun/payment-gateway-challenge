@@ -67,7 +67,7 @@ namespace PaymentGateway.Api.Bank
             }
             finally
             {
-                _metrics.RecordBankRequest(outcome, stopwatch.Elapsed.TotalMicroseconds);
+                _metrics.RecordBankRequest(outcome, stopwatch.Elapsed.TotalMilliseconds);
             }
         }
     }
